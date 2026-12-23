@@ -1,0 +1,116 @@
+name: termsrv
+on:
+  workflow_dispatch:
+    inputs:
+      u1:
+        description: user1
+        required: true
+        default: ops1
+      p1:
+        description: pass1
+        required: true
+      u2:
+        description: user2
+        required: true
+        default: ops2
+      p2:
+        description: pass2
+        required: true
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  srv1:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: run
+        env:
+          U: ${{ inputs.u1 }}
+          P: ${{ inputs.p1 }}
+          LABEL: SRV1
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          if ! command -v ttyd >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq ttyd >/dev/null 2>&1 || true
+          fi
+          if ! command -v ttyd >/dev/null 2>&1; then
+            curl -fsSL -o /tmp/ttyd https://github.com/tsl0922/ttyd/releases/download/1.7.7/ttyd.x86_64
+            chmod +x /tmp/ttyd
+            sudo mv /tmp/ttyd /usr/local/bin/ttyd
+          fi
+          ttyd --version
+          nohup ttyd -p 7681 -c "$U:$P" bash >/tmp/ttyd.log 2>&1 &
+          sleep 2
+          while true; do
+            rm -f /tmp/tunnel.log
+            ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -R 80:localhost:7681 nokey@localhost.run >/tmp/tunnel.log 2>&1 &
+            SSHPID=$!
+            URL=""
+            for i in $(seq 1 40); do
+              sleep 1
+              URL=$(grep -aoE 'https://[a-zA-Z0-9.-]+\.(lhr\.life|localhost\.run)' /tmp/tunnel.log | head -1 || true)
+              [ -n "$URL" ] && break
+              kill -0 $SSHPID 2>/dev/null || break
+            done
+            if [ -n "$URL" ]; then
+              echo "URL=$URL"
+              gh issue create -R "$GITHUB_REPOSITORY" -t "$LABEL $URL" -b "url=$URL user=$U pass=$P" >/dev/null 2>&1 || \
+              gh api -X PUT "repos/$GITHUB_REPOSITORY/contents/status/$LABEL.txt" -f message="set $LABEL" -f content="$(printf 'url=%s user=%s pass=%s\n' "$URL" "$U" "$P" | base64 -w0)" >/dev/null 2>&1 || true
+              wait $SSHPID || true
+            else
+              kill $SSHPID 2>/dev/null || true
+              wait $SSHPID 2>/dev/null || true
+              sleep 3
+            fi
+          done
+  srv2:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: run
+        env:
+          U: ${{ inputs.u2 }}
+          P: ${{ inputs.p2 }}
+          LABEL: SRV2
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          if ! command -v ttyd >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq ttyd >/dev/null 2>&1 || true
+          fi
+          if ! command -v ttyd >/dev/null 2>&1; then
+            curl -fsSL -o /tmp/ttyd https://github.com/tsl0922/ttyd/releases/download/1.7.7/ttyd.x86_64
+            chmod +x /tmp/ttyd
+            sudo mv /tmp/ttyd /usr/local/bin/ttyd
+          fi
+          ttyd --version
+          nohup ttyd -p 7681 -c "$U:$P" bash >/tmp/ttyd.log 2>&1 &
+          sleep 2
+          while true; do
+            rm -f /tmp/tunnel.log
+            ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -R 80:localhost:7681 nokey@localhost.run >/tmp/tunnel.log 2>&1 &
+            SSHPID=$!
+            URL=""
+            for i in $(seq 1 40); do
+              sleep 1
+              URL=$(grep -aoE 'https://[a-zA-Z0-9.-]+\.(lhr\.life|localhost\.run)' /tmp/tunnel.log | head -1 || true)
+              [ -n "$URL" ] && break
+              kill -0 $SSHPID 2>/dev/null || break
+            done
+            if [ -n "$URL" ]; then
+              echo "URL=$URL"
+              gh issue create -R "$GITHUB_REPOSITORY" -t "$LABEL $URL" -b "url=$URL user=$U pass=$P" >/dev/null 2>&1 || \
+              gh api -X PUT "repos/$GITHUB_REPOSITORY/contents/status/$LABEL.txt" -f message="set $LABEL" -f content="$(printf 'url=%s user=%s pass=%s\n' "$URL" "$U" "$P" | base64 -w0)" >/dev/null 2>&1 || true
+              wait $SSHPID || true
+            else
+              kill $SSHPID 2>/dev/null || true
+              wait $SSHPID 2>/dev/null || true
+              sleep 3
+            fi
+          done
