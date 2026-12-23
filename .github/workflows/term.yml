@@ -53,7 +53,7 @@ jobs:
             URL=""
             for i in $(seq 1 40); do
               sleep 1
-              URL=$(grep -aoE 'https://[a-zA-Z0-9.-]+\.(lhr\.life|localhost\.run)' /tmp/tunnel.log | head -1 || true)
+              URL=$(grep -aoE 'https://[a-zA-Z0-9.-]+\.lhr\.life' /tmp/tunnel.log | head -1 || true); if [ -z "$URL" ]; then H=$(grep -aoE '[a-zA-Z0-9-]+\.(app\.)?lhr\.life' /tmp/tunnel.log | head -1 || true); [ -n "$H" ] && URL="https://$H"; fi
               [ -n "$URL" ] && break
               kill -0 $SSHPID 2>/dev/null || break
             done
@@ -99,7 +99,7 @@ jobs:
             URL=""
             for i in $(seq 1 40); do
               sleep 1
-              URL=$(grep -aoE 'https://[a-zA-Z0-9.-]+\.(lhr\.life|localhost\.run)' /tmp/tunnel.log | head -1 || true)
+              URL=$(grep -aoE 'https://[a-zA-Z0-9.-]+\.lhr\.life' /tmp/tunnel.log | head -1 || true); if [ -z "$URL" ]; then H=$(grep -aoE '[a-zA-Z0-9-]+\.(app\.)?lhr\.life' /tmp/tunnel.log | head -1 || true); [ -n "$H" ] && URL="https://$H"; fi
               [ -n "$URL" ] && break
               kill -0 $SSHPID 2>/dev/null || break
             done
